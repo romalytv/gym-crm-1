@@ -1,0 +1,18 @@
+{
+  "trainees": [
+    {"userId": 1, "firstName": "John", "lastName": "Smith", "username": "John.Smith", "password": "aB3dE5gH7j",
+     "active": true, "dateOfBirth": "1995-04-12", "address": "12 Baker Street, London"},
+    {"userId": 2, "firstName": "John", "lastName": "Smith", "username": "John.Smith1", "password": "Zx9Cv8Bn7M",
+     "active": true, "dateOfBirth": "1988-11-30", "address": "5 Elm Avenue, Leeds"}
+  ],
+  "trainers": [
+    {"userId": 3, "firstName": "Anna", "lastName": "Brown", "username": "Anna.Brown", "password": "qW2eR4tY6u",
+     "active": true, "specialization": {"name": "Yoga"}},
+    {"userId": 4, "firstName": "Mike", "lastName": "Tyson", "username": "Mike.Tyson", "password": "pL0oK9iJ8u",
+     "active": true, "specialization": {"name": "Boxing"}}
+  ],
+  "trainings": [
+    {"id": 1, "traineeId": 1, "trainerId": 3, "trainingName": "Morning Yoga",
+     "trainingType": {"name": "Yoga"}, "trainingDate": "2025-01-15", "trainingDuration": 60}
+  ]
+}
