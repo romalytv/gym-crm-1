@@ -2,11 +2,11 @@ package com.gym.crm.exception;
 
 public class GymCrmException extends RuntimeException {
 
-    public GymCrmException(String message) {
+    public GymCrmException(final String message) {
         super(message);
     }
 
-    public GymCrmException(String message, Throwable cause) {
+    public GymCrmException(final String message, final Throwable cause) {
         super(message, cause);
     }
 }

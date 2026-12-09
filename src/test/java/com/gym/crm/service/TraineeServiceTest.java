@@ -25,6 +25,7 @@ class TraineeServiceTest {
 
     @BeforeEach
     void setUp() {
+        reset(traineeDao, credentials);
         service = new TraineeServiceImpl(traineeDao, credentials, new InputValidator());
     }
 
@@ -50,16 +51,31 @@ class TraineeServiceTest {
 
     @Test
     void updateSavesExistingTrainee() {
-        final var t = new Trainee();
-        t.setUserId(1L);
-        when(traineeDao.findById(1L)).thenReturn(Optional.of(t));
-        when(traineeDao.save(t)).thenReturn(t);
-        assertSame(t, service.update(t));
+        final var existing = new Trainee();
+        existing.setUserId(1L);
+        existing.setUsername("John.Smith");
+        existing.setPassword("secret");
+        final var updatedInput = new Trainee();
+        updatedInput.setUserId(1L);
+        updatedInput.setFirstName("John");
+        updatedInput.setLastName("Smith");
+        updatedInput.setAddress("Lviv");
+        updatedInput.setActive(true);
+        when(traineeDao.findById(1L)).thenReturn(Optional.of(existing));
+        when(traineeDao.save(existing)).thenReturn(existing);
+        final var result = service.update(updatedInput);
+        assertSame(existing, result);
+        assertEquals("Lviv", result.getAddress());
+        assertEquals("John.Smith", result.getUsername());
+        assertEquals("secret", result.getPassword());
+        verify(traineeDao).save(existing);
     }
 
     @Test
     void updateFailsForUnknownOrIdlessTrainee() {
         final var t = new Trainee();
+        t.setFirstName("John");
+        t.setLastName("Smith");
         assertThrows(InvalidInputException.class, () -> service.update(t));
         t.setUserId(9L);
         when(traineeDao.findById(9L)).thenReturn(Optional.empty());

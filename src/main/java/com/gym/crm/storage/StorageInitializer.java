@@ -9,6 +9,12 @@ import com.gym.crm.exception.StorageInitializationException;
 import com.gym.crm.model.Trainee;
 import com.gym.crm.model.Trainer;
 import com.gym.crm.model.Training;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeansException;
@@ -17,12 +23,6 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
-
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Function;
 
 @Slf4j
 @Component
@@ -46,18 +46,23 @@ public class StorageInitializer implements BeanPostProcessor {
 
     @Override
     public Object postProcessAfterInitialization(final Object bean, final String beanName) throws BeansException {
-        if (bean instanceof Map) {
+        if (bean instanceof Map<?, ?>) {
             switch (beanName) {
-                case TRAINEE_STORAGE -> load((Map<Long, Trainee>) bean, "trainees",
+                case TRAINEE_STORAGE -> load(castMap(bean), "trainees",
                         new TypeReference<>() { }, Trainee::getUserId);
-                case TRAINER_STORAGE -> load((Map<Long, Trainer>) bean, "trainers",
+                case TRAINER_STORAGE -> load(castMap(bean), "trainers",
                         new TypeReference<>() { }, Trainer::getUserId);
-                case TRAINING_STORAGE -> load((Map<Long, Training>) bean, "trainings",
+                case TRAINING_STORAGE -> load(castMap(bean), "trainings",
                         new TypeReference<>() { }, Training::getId);
                 default -> { }
             }
         }
         return bean;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> Map<Long, T> castMap(final Object bean) {
+        return (Map<Long, T>) bean;
     }
 
     private <T> void load(final Map<Long, T> storage, final String section, final TypeReference<List<T>> type, final Function<T, Long> idOf) {
@@ -68,15 +73,19 @@ public class StorageInitializer implements BeanPostProcessor {
                     log.warn("Section '{}' not found in {}", section, dataFile);
                     return List.of();
                 });
-        items.forEach(item -> storage.put(idOf.apply(item), item));
+        items.forEach(item -> {
+            final var id = Objects.requireNonNull(idOf.apply(item), "Entity id must not be null in section '%s'".formatted(section));
+            storage.put(id, item);
+        });
         log.info("Storage initialised with {} '{}' record(s) from {}", items.size(), section, dataFile);
     }
 
     private <T> List<T> parse(final JsonNode node, final TypeReference<List<T>> type, final String section) {
         try {
             return mapper.readValue(mapper.treeAsTokens(node), type);
-        } catch (IOException e) {
-            throw new StorageInitializationException("Cannot initialise storage '" + section + "' from " + dataFile, e);
+        } catch (final IOException e) {
+            throw new StorageInitializationException(
+                    "Cannot initialise storage '%s' from %s".formatted(section, dataFile), e);
         }
     }
 
@@ -84,8 +93,8 @@ public class StorageInitializer implements BeanPostProcessor {
         if (root == null) {
             try (final var in = resourceLoader.getResource(dataFile).getInputStream()) {
                 root = mapper.readTree(in);
-            } catch (IOException e) {
-                throw new StorageInitializationException("Cannot read data file " + dataFile, e);
+            } catch (final IOException e) {
+                throw new StorageInitializationException("Cannot read data file %s".formatted(dataFile), e);
             }
         }
         return root;

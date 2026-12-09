@@ -4,11 +4,10 @@ import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.model.Trainer;
 import com.gym.crm.model.TrainingType;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -20,7 +19,7 @@ public class TrainerServiceImpl implements TrainerService {
     private final InputValidator validator;
 
     @Override
-    public Trainer create(String firstName, String lastName, TrainingType specialization) {
+    public Trainer create(final String firstName, final String lastName, final TrainingType specialization) {
         final var first = validator.requireText(firstName, "firstName");
         final var last = validator.requireText(lastName, "lastName");
         log.info("Creating trainer {} {}", first, last);
@@ -37,16 +36,21 @@ public class TrainerServiceImpl implements TrainerService {
     }
 
     @Override
-    public Trainer update(Trainer trainer) {
+    public Trainer update(final Trainer trainer) {
         final var id = validator.requireId(trainer, Trainer::getUserId, "Trainer");
         log.info("Updating trainer id={}", id);
-        return trainerDao.findById(id)
-                .map(existing -> trainerDao.save(trainer))
-                .orElseThrow(() -> notFound(id));
+        final var existing = trainerDao.findById(id).orElseThrow(() -> notFound(id));
+        existing.setFirstName(validator.requireText(trainer.getFirstName(), "firstName"));
+        existing.setLastName(validator.requireText(trainer.getLastName(), "lastName"));
+        existing.setSpecialization(trainer.getSpecialization());
+        existing.setActive(trainer.isActive());
+        final var updated = trainerDao.save(existing);
+        log.info("Trainer updated: {}", updated);
+        return updated;
     }
 
     @Override
-    public Trainer findById(Long id) {
+    public Trainer findById(final Long id) {
         log.debug("Selecting trainer id={}", id);
         return trainerDao.findById(id).orElseThrow(() -> notFound(id));
     }
@@ -57,7 +61,7 @@ public class TrainerServiceImpl implements TrainerService {
         return trainerDao.findAll();
     }
 
-    private EntityNotFoundException notFound(Long id) {
+    private EntityNotFoundException notFound(final Long id) {
         log.warn("Trainer id={} not found", id);
         return new EntityNotFoundException("Trainer", id);
     }

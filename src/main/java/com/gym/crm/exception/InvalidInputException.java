@@ -4,7 +4,7 @@ import com.gym.crm.exception.GymCrmException;
 
 public class InvalidInputException extends GymCrmException {
 
-    public InvalidInputException(String message) {
+    public InvalidInputException(final String message) {
         super(message);
     }
 }

@@ -4,7 +4,7 @@ import com.gym.crm.exception.GymCrmException;
 
 public class StorageInitializationException extends GymCrmException {
 
-    public StorageInitializationException(String message, Throwable cause) {
+    public StorageInitializationException(final String message, final Throwable cause) {
         super(message, cause);
     }
 }

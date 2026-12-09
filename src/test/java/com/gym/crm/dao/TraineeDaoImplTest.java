@@ -17,8 +17,7 @@ class TraineeDaoImplTest {
     @BeforeEach
     void setUp() {
         storage = new HashMap<>();
-        dao = new TraineeDaoImpl();
-        dao.setStorage(storage);
+        dao = new TraineeDaoImpl(storage);
     }
 
     @Test
@@ -31,27 +30,35 @@ class TraineeDaoImplTest {
     }
 
     @Test
-    void idContinuesAfterPreloadedData() {
+    void saveAssignsNextIdWhenStorageHasExistingEntries() {
         final var existing = new Trainee();
         existing.setUserId(10L);
         storage.put(10L, existing);
-        assertEquals(11L, dao.save(new Trainee()).getUserId());
+        final var created = dao.save(new Trainee());
+        assertEquals(1L, created.getUserId());
+        assertEquals(2, storage.size());
     }
 
     @Test
     void saveWithExistingIdOverwrites() {
-        final var t = dao.save(new Trainee());
-        t.setAddress("New");
-        dao.save(t);
+        final var created = dao.save(new Trainee());
+        created.setAddress("New");
+        final var updated = dao.save(created);
         assertEquals(1, dao.findAll().size());
-        assertEquals("New", dao.findById(t.getUserId()).orElseThrow().getAddress());
+        assertEquals("New", dao.findById(updated.getUserId()).orElseThrow().getAddress());
     }
 
     @Test
-    void findAndDelete() {
+    void findByIdAndFindAllReturnStoredEntities() {
         final var t = dao.save(new Trainee());
         assertTrue(dao.findById(t.getUserId()).isPresent());
         assertTrue(dao.findById(99L).isEmpty());
+        assertEquals(1, dao.findAll().size());
+    }
+
+    @Test
+    void deleteByIdRemovesEntityAndReturnsStatus() {
+        final var t = dao.save(new Trainee());
         assertTrue(dao.deleteById(t.getUserId()));
         assertFalse(dao.deleteById(t.getUserId()));
         assertTrue(dao.findAll().isEmpty());

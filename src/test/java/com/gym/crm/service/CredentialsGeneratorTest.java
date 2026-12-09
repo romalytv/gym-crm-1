@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -58,6 +57,6 @@ class CredentialsGeneratorTest {
         final var p2 = generator.generatePassword();
         assertEquals(10, p1.length());
         assertTrue(p1.matches("[A-Za-z0-9]{10}"));
-        assertTrue(!p1.equals(p2));
+        assertNotEquals(p1, p2);
     }
 }

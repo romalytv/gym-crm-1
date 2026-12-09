@@ -25,6 +25,7 @@ class TrainerServiceTest {
 
     @BeforeEach
     void setUp() {
+        reset(trainerDao, credentials);
         service = new TrainerServiceImpl(trainerDao, credentials, new InputValidator());
     }
 
@@ -47,15 +48,36 @@ class TrainerServiceTest {
     }
 
     @Test
-    void updateExistingAndMissing() {
+    void updateExistingTrainer() {
+        final var existing = new Trainer();
+        existing.setUserId(1L);
+        existing.setUsername("Anna.Brown");
+        existing.setPassword("abcdefghij");
+        final var updatedInput = new Trainer();
+        updatedInput.setUserId(1L);
+        updatedInput.setFirstName("Anna");
+        updatedInput.setLastName("Brown");
+        updatedInput.setSpecialization(new TrainingType("Pilates"));
+        updatedInput.setActive(true);
+        when(trainerDao.findById(1L)).thenReturn(Optional.of(existing));
+        when(trainerDao.save(existing)).thenReturn(existing);
+        final var result = service.update(updatedInput);
+        assertSame(existing, result);
+        assertEquals(new TrainingType("Pilates"), result.getSpecialization());
+        assertEquals("Anna.Brown", result.getUsername());
+        assertEquals("abcdefghij", result.getPassword());
+        verify(trainerDao).save(existing);
+    }
+
+    @Test
+    void updateThrowsWhenTrainerNotFound() {
         final var t = new Trainer();
-        t.setUserId(1L);
-        when(trainerDao.findById(1L)).thenReturn(Optional.of(t));
-        when(trainerDao.save(t)).thenReturn(t);
-        assertSame(t, service.update(t));
         t.setUserId(2L);
+        t.setFirstName("Anna");
+        t.setLastName("Brown");
         when(trainerDao.findById(2L)).thenReturn(Optional.empty());
         assertThrows(EntityNotFoundException.class, () -> service.update(t));
+        verify(trainerDao, never()).save(any());
     }
 
     @Test

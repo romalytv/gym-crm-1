@@ -4,14 +4,16 @@ import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.exception.GymCrmException;
 import com.gym.crm.model.User;
-import com.gym.crm.service.CredentialsGenerator;
+import java.security.SecureRandom;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
-import java.security.SecureRandom;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -19,24 +21,32 @@ import java.util.stream.Stream;
 public class CredentialsGeneratorImpl implements CredentialsGenerator {
 
     static final int PASSWORD_LENGTH = 10;
+    private static final int MAX_USERNAME_ATTEMPTS = 10_000;
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private final SecureRandom random = new SecureRandom();
     private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
+    private final Map<String, AtomicInteger> suffixCounters = new ConcurrentHashMap<>();
 
     @Override
-    public synchronized String generateUsername(String firstName, String lastName) {
-        final var taken = Stream.concat(traineeDao.findAll().stream(), trainerDao.findAll().stream())
-                .map(User::getUsername)
-                .collect(Collectors.toSet());
+    public synchronized String generateUsername(final String firstName, final String lastName) {
         final var base = firstName + "." + lastName;
-        final var username = Stream.iterate(0, serial -> serial + 1)
-                .map(serial -> serial == 0 ? base : base + serial)
-                .filter(candidate -> !taken.contains(candidate))
-                .findFirst()
-                .orElseThrow(() -> new GymCrmException("Cannot generate username for " + base));
-        log.debug("Generated username '{}'", username);
-        return username;
+        final var taken = collectExistingUsernames();
+        if (!taken.contains(base)) {
+            suffixCounters.computeIfAbsent(base, key -> new AtomicInteger(1));
+            log.debug("Generated username '{}'", base);
+            return base;
+        }
+        final var counter = suffixCounters.computeIfAbsent(base, key -> new AtomicInteger(1));
+        for (int attempt = 0; attempt < MAX_USERNAME_ATTEMPTS; attempt++) {
+            final var suffix = counter.getAndIncrement();
+            final var candidate = base + suffix;
+            if (!taken.contains(candidate)) {
+                log.debug("Generated username '{}'", candidate);
+                return candidate;
+            }
+        }
+        throw new GymCrmException("Cannot generate username for %s".formatted(base));
     }
 
     @Override
@@ -45,5 +55,11 @@ public class CredentialsGeneratorImpl implements CredentialsGenerator {
                 .mapToObj(ALPHABET::charAt)
                 .map(String::valueOf)
                 .collect(Collectors.joining());
+    }
+
+    private Set<String> collectExistingUsernames() {
+        return Stream.concat(traineeDao.findAll().stream(), trainerDao.findAll().stream())
+                .map(User::getUsername)
+                .collect(Collectors.toSet());
     }
 }

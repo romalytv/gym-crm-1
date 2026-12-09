@@ -3,18 +3,23 @@ package com.gym.crm.dao;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
+import java.util.concurrent.atomic.AtomicLong;
 
 public abstract class AbstractInMemoryDao<T> implements Dao<T> {
 
-    protected Map<Long, T> storage;
+    private final AtomicLong idSequence = new AtomicLong(0);
+    protected final Map<Long, T> storage;
 
-    protected abstract Long getId(T entity);
+    protected AbstractInMemoryDao(final Map<Long, T> storage) {
+        this.storage = storage;
+    }
 
-    protected abstract void setId(T entity, Long id);
+    protected abstract Long getId(final T entity);
+
+    protected abstract void setId(final T entity, final Long id);
 
     @Override
-    public synchronized T save(T entity) {
+    public synchronized T save(final T entity) {
         final var id = Optional.ofNullable(getId(entity)).orElseGet(this::nextId);
         setId(entity, id);
         storage.put(id, entity);
@@ -22,7 +27,7 @@ public abstract class AbstractInMemoryDao<T> implements Dao<T> {
     }
 
     @Override
-    public Optional<T> findById(Long id) {
+    public Optional<T> findById(final Long id) {
         return Optional.ofNullable(id).map(storage::get);
     }
 
@@ -32,11 +37,11 @@ public abstract class AbstractInMemoryDao<T> implements Dao<T> {
     }
 
     @Override
-    public synchronized boolean deleteById(Long id) {
+    public synchronized boolean deleteById(final Long id) {
         return Optional.ofNullable(id).map(storage::remove).isPresent();
     }
 
     private Long nextId() {
-        return storage.keySet().stream().max(Long::compare).map(max -> max + 1).orElse(1L);
+        return idSequence.incrementAndGet();
     }
 }
