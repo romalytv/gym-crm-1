@@ -54,8 +54,7 @@ public class TraineeServiceImpl implements TraineeService {
     @Override
     public void delete(final Long id) {
         log.info("Deleting trainee id={}", id);
-        final var existing = findById(id);
-        if (!traineeDao.deleteById(existing.getUserId())) {
+        if (!traineeDao.deleteById(id)) {
             throw notFound(id);
         }
     }
