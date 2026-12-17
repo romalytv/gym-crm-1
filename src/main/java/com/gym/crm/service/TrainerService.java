@@ -12,5 +12,17 @@ public interface TrainerService {
 
     Trainer findById(Long id);
 
+    Trainer findByUsername(String username);
+
+    boolean isCredentialsValid(String username, String password);
+
+    Trainer updateProfileByUsername(String username, String firstName, String lastName, TrainingType specialization);
+
+    void changePassword(String username, String newPassword);
+
+    void activate(String username);
+
+    void deactivate(String username);
+
     List<Trainer> findAll();
 }

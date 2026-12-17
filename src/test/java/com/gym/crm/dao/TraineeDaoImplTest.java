@@ -1,66 +1,65 @@
 package com.gym.crm.dao;
 
 import com.gym.crm.model.Trainee;
+import com.gym.crm.model.Trainer;
+import java.util.List;
+import java.util.Optional;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.query.Query;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class TraineeDaoImplTest {
 
-    private Map<Long, Trainee> storage;
+    private final SessionFactory sessionFactory = mock(SessionFactory.class);
+    private final Session session = mock(Session.class);
     private TraineeDaoImpl dao;
 
     @BeforeEach
     void setUp() {
-        storage = new HashMap<>();
-        dao = new TraineeDaoImpl(storage);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        dao = new TraineeDaoImpl(sessionFactory);
     }
 
     @Test
-    void saveAssignsSequentialIds() {
-        final var a = dao.save(new Trainee());
-        final var b = dao.save(new Trainee());
-        assertEquals(1L, a.getUserId());
-        assertEquals(2L, b.getUserId());
-        assertEquals(2, storage.size());
+    void findByUsernameReturnsMatchedEntity() {
+        @SuppressWarnings("unchecked")
+        final Query<Trainee> query = (Query<Trainee>) mock(Query.class);
+        final var trainee = new Trainee();
+        when(session.createQuery(anyString(), eq(Trainee.class))).thenReturn(query);
+        when(query.setParameter("username", "john.smith")).thenReturn(query);
+        when(query.uniqueResultOptional()).thenReturn(Optional.of(trainee));
+
+        final var result = dao.findByUsername("john.smith");
+
+        assertTrue(result.isPresent());
+        assertSame(trainee, result.orElseThrow());
+        verify(query).setParameter("username", "john.smith");
     }
 
     @Test
-    void saveAssignsNextIdWhenStorageHasExistingEntries() {
-        final var existing = new Trainee();
-        existing.setUserId(10L);
-        storage.put(10L, existing);
-        final var created = dao.save(new Trainee());
-        assertEquals(1L, created.getUserId());
-        assertEquals(2, storage.size());
-    }
+    void findNotAssignedTrainersReturnsQueryResult() {
+        @SuppressWarnings("unchecked")
+        final Query<Trainer> query = (Query<Trainer>) mock(Query.class);
+        final var trainer = new Trainer();
+        when(session.createQuery(anyString(), eq(Trainer.class))).thenReturn(query);
+        when(query.setParameter("username", "john.smith")).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of(trainer));
 
-    @Test
-    void saveWithExistingIdOverwrites() {
-        final var created = dao.save(new Trainee());
-        created.setAddress("New");
-        final var updated = dao.save(created);
-        assertEquals(1, dao.findAll().size());
-        assertEquals("New", dao.findById(updated.getUserId()).orElseThrow().getAddress());
-    }
+        final var result = dao.findNotAssignedTrainers("john.smith");
 
-    @Test
-    void findByIdAndFindAllReturnStoredEntities() {
-        final var t = dao.save(new Trainee());
-        assertTrue(dao.findById(t.getUserId()).isPresent());
-        assertTrue(dao.findById(99L).isEmpty());
-        assertEquals(1, dao.findAll().size());
-    }
-
-    @Test
-    void deleteByIdRemovesEntityAndReturnsStatus() {
-        final var t = dao.save(new Trainee());
-        assertTrue(dao.deleteById(t.getUserId()));
-        assertFalse(dao.deleteById(t.getUserId()));
-        assertTrue(dao.findAll().isEmpty());
+        assertEquals(1, result.size());
+        assertSame(trainer, result.getFirst());
+        verify(query).setParameter("username", "john.smith");
     }
 }

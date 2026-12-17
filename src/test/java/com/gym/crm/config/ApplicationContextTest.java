@@ -1,48 +1,47 @@
 package com.gym.crm.config;
 
-import com.gym.crm.exception.EntityNotFoundException;
-import com.gym.crm.facade.GymCrmFacade;
 import com.gym.crm.model.Trainee;
 import com.gym.crm.model.Trainer;
+import com.gym.crm.model.Training;
 import com.gym.crm.model.TrainingType;
+import com.gym.crm.model.User;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import java.time.LocalDate;
-import java.util.Map;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import static org.junit.jupiter.api.Assertions.*;
-
-@SpringJUnitConfig(AppConfig.class)
 class ApplicationContextTest {
 
-    @Autowired private GymCrmFacade facade;
-    @Autowired @Qualifier("traineeStorage") private Map<Long, Trainee> traineeStorage;
-    @Autowired @Qualifier("trainerStorage") private Map<Long, Trainer> trainerStorage;
-
     @Test
-    void storagesArePreloadedFromFile() {
-        assertTrue(traineeStorage.keySet().containsAll(java.util.List.of(1L, 2L)));
-        assertTrue(trainerStorage.keySet().containsAll(java.util.List.of(3L, 4L)));
-        assertEquals("Morning Yoga", facade.getTraining(1L).getTrainingName());
-        assertEquals("Yoga", trainerStorage.get(3L).getSpecialization().getName());
-        assertEquals(LocalDate.of(1995, 4, 12), traineeStorage.get(1L).getDateOfBirth());
+    void entitiesUseUserAsCredentialContainer() {
+        final var user = new User();
+        user.setUsername("John.Smith");
+        user.setPassword("1234567890");
+        user.setActive(true);
+
+        final var trainee = new Trainee();
+        trainee.setUser(user);
+        assertSame(user, trainee.getUser());
+        assertEquals("John.Smith", trainee.getUser().getUsername());
+        assertTrue(trainee.getUser().isActive());
     }
 
     @Test
-    void newUsersGetUniqueUsernamesAndPasswords() {
-        final var trainee = facade.createTrainee("John", "Smith", LocalDate.of(2000, 1, 1), "Kyiv");
-        assertEquals("John.Smith2", trainee.getUsername());
-        assertEquals(10, trainee.getPassword().length());
+    void trainingReferencesTraineeTrainerAndType() {
+        final var trainee = new Trainee();
+        trainee.setId(1L);
+        final var trainer = new Trainer();
+        trainer.setId(2L);
+        final var type = new TrainingType("Yoga");
 
-        final var trainer = facade.createTrainer("Anna", "Brown", new TrainingType("Fitness"));
-        assertTrue(trainer.getUsername().startsWith("Anna.Brown"));
-        assertNotEquals("Anna.Brown", trainer.getUsername()); // Anna.Brown is preloaded
-        assertEquals(trainee, facade.getTrainee(trainee.getUserId()));
+        final var training = new Training();
+        training.setTrainee(trainee);
+        training.setTrainer(trainer);
+        training.setTrainingType(type);
 
-        facade.deleteTrainee(trainee.getUserId());
-        assertThrows(EntityNotFoundException.class, () -> facade.getTrainee(trainee.getUserId()));
+        assertSame(trainee, training.getTrainee());
+        assertSame(trainer, training.getTrainer());
+        assertEquals("Yoga", training.getTrainingType().getTrainingTypeName());
     }
 }

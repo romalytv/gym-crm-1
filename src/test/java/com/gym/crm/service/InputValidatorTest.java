@@ -2,7 +2,6 @@ package com.gym.crm.service;
 
 import com.gym.crm.exception.InvalidInputException;
 import com.gym.crm.model.Trainee;
-import com.gym.crm.service.InputValidator;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,9 +28,9 @@ class InputValidatorTest {
     @Test
     void requireIdReturnsIdOrThrows() {
         final var trainee = new Trainee();
-        trainee.setUserId(7L);
-        assertEquals(7L, validator.requireId(trainee, Trainee::getUserId, "Trainee"));
-        assertThrows(InvalidInputException.class, () -> validator.requireId(new Trainee(), Trainee::getUserId, "Trainee"));
-        assertThrows(InvalidInputException.class, () -> validator.requireId(null, Trainee::getUserId, "Trainee"));
+        trainee.setId(7L);
+        assertEquals(7L, validator.requireId(trainee, Trainee::getId, "Trainee"));
+        assertThrows(InvalidInputException.class, () -> validator.requireId(new Trainee(), Trainee::getId, "Trainee"));
+        assertThrows(InvalidInputException.class, () -> validator.requireId(null, Trainee::getId, "Trainee"));
     }
 }

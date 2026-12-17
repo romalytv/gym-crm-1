@@ -49,9 +49,9 @@ public class StorageInitializer implements BeanPostProcessor {
         if (bean instanceof Map<?, ?>) {
             switch (beanName) {
                 case TRAINEE_STORAGE -> load(castMap(bean), "trainees",
-                        new TypeReference<>() { }, Trainee::getUserId);
+                        new TypeReference<>() { }, Trainee::getId);
                 case TRAINER_STORAGE -> load(castMap(bean), "trainers",
-                        new TypeReference<>() { }, Trainer::getUserId);
+                        new TypeReference<>() { }, Trainer::getId);
                 case TRAINING_STORAGE -> load(castMap(bean), "trainings",
                         new TypeReference<>() { }, Training::getId);
                 default -> { }

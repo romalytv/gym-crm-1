@@ -1,32 +1,40 @@
 package com.gym.crm.service;
 
 import com.gym.crm.dao.TraineeDao;
+import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.exception.InvalidInputException;
 import com.gym.crm.model.Trainee;
-import com.gym.crm.service.CredentialsGenerator;
-import com.gym.crm.service.InputValidator;
-import com.gym.crm.service.TraineeServiceImpl;
+import com.gym.crm.model.Trainer;
+import com.gym.crm.model.User;
+import java.time.LocalDate;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class TraineeServiceTest {
 
-    private final TraineeDao traineeDao = mock(TraineeDao.class);
-    private final CredentialsGenerator credentials = mock(CredentialsGenerator.class);
+    private final TraineeDao traineeDao = org.mockito.Mockito.mock(TraineeDao.class);
+    private final TrainerDao trainerDao = org.mockito.Mockito.mock(TrainerDao.class);
+    private final CredentialsGenerator credentials = org.mockito.Mockito.mock(CredentialsGenerator.class);
     private TraineeServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        reset(traineeDao, credentials);
-        service = new TraineeServiceImpl(traineeDao, credentials, new InputValidator());
+        reset(traineeDao, trainerDao, credentials);
+        service = new TraineeServiceImpl(traineeDao, trainerDao, credentials, new InputValidator());
     }
 
     @Test
@@ -35,9 +43,9 @@ class TraineeServiceTest {
         when(credentials.generatePassword()).thenReturn("1234567890");
         when(traineeDao.save(any(Trainee.class))).thenAnswer(i -> i.getArgument(0));
         final var t = service.create("John", "Smith", LocalDate.of(1990, 1, 1), "Kyiv");
-        assertEquals("John.Smith", t.getUsername());
-        assertEquals("1234567890", t.getPassword());
-        assertTrue(t.isActive());
+        assertEquals("John.Smith", t.getUser().getUsername());
+        assertEquals("1234567890", t.getUser().getPassword());
+        assertTrue(t.getUser().isActive());
         assertEquals("Kyiv", t.getAddress());
         verify(traineeDao).save(t);
     }
@@ -52,52 +60,53 @@ class TraineeServiceTest {
     @Test
     void updateSavesExistingTrainee() {
         final var existing = new Trainee();
-        existing.setUserId(1L);
-        existing.setUsername("John.Smith");
-        existing.setPassword("secret");
+        existing.setId(1L);
+        final var existingUser = new User();
+        existingUser.setUsername("John.Smith");
+        existingUser.setPassword("secret");
+        existing.setUser(existingUser);
         final var updatedInput = new Trainee();
-        updatedInput.setUserId(1L);
-        updatedInput.setFirstName("John");
-        updatedInput.setLastName("Smith");
+        updatedInput.setId(1L);
         updatedInput.setAddress("Lviv");
-        updatedInput.setActive(true);
+        final var updatedUser = new User();
+        updatedUser.setFirstName("John");
+        updatedUser.setLastName("Smith");
+        updatedUser.setActive(true);
+        updatedInput.setUser(updatedUser);
         when(traineeDao.findById(1L)).thenReturn(Optional.of(existing));
-        when(traineeDao.save(existing)).thenReturn(existing);
+        when(traineeDao.update(existing)).thenReturn(existing);
         final var result = service.update(updatedInput);
         assertSame(existing, result);
         assertEquals("Lviv", result.getAddress());
-        assertEquals("John.Smith", result.getUsername());
-        assertEquals("secret", result.getPassword());
-        verify(traineeDao).save(existing);
+        assertEquals("John.Smith", result.getUser().getUsername());
+        assertEquals("secret", result.getUser().getPassword());
+        verify(traineeDao).update(existing);
     }
 
     @Test
     void updateFailsForUnknownOrIdlessTrainee() {
         final var t = new Trainee();
-        t.setFirstName("John");
-        t.setLastName("Smith");
         assertThrows(InvalidInputException.class, () -> service.update(t));
-        t.setUserId(9L);
+        t.setId(9L);
         when(traineeDao.findById(9L)).thenReturn(Optional.empty());
         assertThrows(EntityNotFoundException.class, () -> service.update(t));
-        verify(traineeDao, never()).save(any());
+        verify(traineeDao, never()).update(any());
     }
 
     @Test
     void deleteRemovesExistingTrainee() {
         final var t = new Trainee();
-        t.setUserId(1L);
+        t.setId(1L);
         when(traineeDao.findById(1L)).thenReturn(Optional.of(t));
-        when(traineeDao.deleteById(1L)).thenReturn(true);
         service.delete(1L);
-        verify(traineeDao).deleteById(1L);
+        verify(traineeDao).delete(t);
     }
 
     @Test
     void deleteThrowsForUnknownTrainee() {
         when(traineeDao.findById(2L)).thenReturn(Optional.empty());
         assertThrows(EntityNotFoundException.class, () -> service.delete(2L));
-        verify(traineeDao, never()).deleteById(any());
+        verify(traineeDao, never()).delete(any());
     }
 
     @Test
@@ -107,6 +116,125 @@ class TraineeServiceTest {
         when(traineeDao.findById(2L)).thenReturn(Optional.empty());
         assertSame(t, service.findById(1L));
         assertThrows(EntityNotFoundException.class, () -> service.findById(2L));
+    }
+
+    @Test
+    void findByUsernameReturnsTraineeOrThrows() {
+        final var t = new Trainee();
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(t));
+        when(traineeDao.findByUsername("missing")).thenReturn(Optional.empty());
+        assertSame(t, service.findByUsername("john.smith"));
+        assertThrows(EntityNotFoundException.class, () -> service.findByUsername("missing"));
+    }
+
+    @Test
+    void credentialsValidationChecksUsernameAndPassword() {
+        final var t = new Trainee();
+        final var user = new User();
+        user.setPassword("secret");
+        t.setUser(user);
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(t));
+        when(traineeDao.findByUsername("missing")).thenReturn(Optional.empty());
+        assertTrue(service.isCredentialsValid("john.smith", "secret"));
+        assertFalse(service.isCredentialsValid("john.smith", "bad"));
+        assertFalse(service.isCredentialsValid("missing", "secret"));
+        assertThrows(InvalidInputException.class, () -> service.isCredentialsValid(" ", "secret"));
+        assertThrows(InvalidInputException.class, () -> service.isCredentialsValid("john.smith", " "));
+    }
+
+    @Test
+    void updateProfileByUsernameUpdatesCoreFields() {
+        final var trainee = new Trainee();
+        final var user = new User();
+        trainee.setUser(user);
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+        when(traineeDao.update(trainee)).thenReturn(trainee);
+
+        final var updated = service.updateProfileByUsername(
+                "john.smith", "John", "Smith", LocalDate.of(1990, 1, 1), "Kyiv");
+
+        assertSame(trainee, updated);
+        assertEquals("John", updated.getUser().getFirstName());
+        assertEquals("Smith", updated.getUser().getLastName());
+        assertEquals("Kyiv", updated.getAddress());
+        verify(traineeDao).update(trainee);
+    }
+
+    @Test
+    void changeActivateDeactivateAndDeleteByUsernameDelegateToDao() {
+        final var trainee = new Trainee();
+        final var user = new User();
+        user.setActive(true);
+        user.setPassword("old");
+        trainee.setUser(user);
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+
+        service.changePassword("john.smith", "new");
+        assertEquals("new", trainee.getUser().getPassword());
+        verify(traineeDao).update(trainee);
+
+        service.deactivate("john.smith");
+        assertFalse(trainee.getUser().isActive());
+        verify(traineeDao, org.mockito.Mockito.times(2)).update(trainee);
+
+        service.activate("john.smith");
+        assertTrue(trainee.getUser().isActive());
+        verify(traineeDao, org.mockito.Mockito.times(3)).update(trainee);
+
+        service.deleteByUsername("john.smith");
+        verify(traineeDao).delete(trainee);
+    }
+
+    @Test
+    void activateDeactivateAreNonIdempotent() {
+        final var trainee = new Trainee();
+        final var user = new User();
+        user.setActive(true);
+        trainee.setUser(user);
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+        assertThrows(InvalidInputException.class, () -> service.activate("john.smith"));
+
+        user.setActive(false);
+        assertThrows(InvalidInputException.class, () -> service.deactivate("john.smith"));
+    }
+
+    @Test
+    void findNotAssignedAndUpdateTrainersByUsername() {
+        when(traineeDao.findNotAssignedTrainers("john.smith")).thenReturn(java.util.List.of(new Trainer()));
+        assertEquals(1, service.findNotAssignedTrainers("john.smith").size());
+
+        final var trainee = new Trainee();
+        final var first = trainer("anna.brown");
+        final var second = trainer("mike.tyson");
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsernames(java.util.Set.of("anna.brown", "mike.tyson")))
+                .thenReturn(java.util.List.of(first, second));
+        when(traineeDao.update(trainee)).thenReturn(trainee);
+
+        final var updated = service.updateTrainers("john.smith", java.util.List.of("anna.brown", "mike.tyson"));
+        assertSame(trainee, updated);
+        assertEquals(2, updated.getTrainers().size());
+        verify(traineeDao).update(trainee);
+    }
+
+    @Test
+    void updateTrainersValidatesInputAndExistingTrainers() {
+        assertThrows(InvalidInputException.class, () -> service.updateTrainers("john.smith", null));
+        assertThrows(InvalidInputException.class, () -> service.updateTrainers(" ", java.util.List.of("anna.brown")));
+
+        final var trainee = new Trainee();
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsernames(java.util.Set.of("anna.brown")))
+                .thenReturn(java.util.List.of());
+        assertThrows(EntityNotFoundException.class, () -> service.updateTrainers("john.smith", java.util.List.of("anna.brown")));
+    }
+
+    private Trainer trainer(String username) {
+        final var trainer = new Trainer();
+        final var user = new User();
+        user.setUsername(username);
+        trainer.setUser(user);
+        return trainer;
     }
 
     @Test
