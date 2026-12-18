@@ -1,6 +1,7 @@
 package com.gym.crm.service;
 
 import com.gym.crm.dao.TrainerDao;
+import com.gym.crm.dao.TrainingTypeDao;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.exception.InvalidInputException;
 import com.gym.crm.model.Trainer;
@@ -19,8 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class TrainerServiceImpl implements TrainerService {
 
     private final TrainerDao trainerDao;
+    private final TrainingTypeDao trainingTypeDao;
     private final CredentialsGenerator credentialsGenerator;
     private final InputValidator validator;
+    private final PasswordHasher passwordHasher;
 
     @Override
     @Transactional
@@ -35,7 +38,9 @@ public class TrainerServiceImpl implements TrainerService {
         user.setLastName(last);
         user.setActive(true);
         user.setUsername(credentialsGenerator.generateUsername(first, last));
-        user.setPassword(credentialsGenerator.generatePassword());
+        final var initialPassword = credentialsGenerator.generatePassword();
+        user.setPassword(passwordHasher.hash(initialPassword));
+        user.setInitialPassword(initialPassword);
         trainer.setUser(user);
         final var saved = trainerDao.save(trainer);
         log.info("Trainer created: {}", saved);
@@ -80,7 +85,7 @@ public class TrainerServiceImpl implements TrainerService {
         final var user = validator.requireText(username, "username");
         final var pass = validator.requireText(password, "password");
         return trainerDao.findByUsername(user)
-                .map(trainer -> pass.equals(trainer.getUser().getPassword()))
+                .map(trainer -> passwordHasher.matches(pass, trainer.getUser().getPassword()))
                 .orElse(false);
     }
 
@@ -105,7 +110,7 @@ public class TrainerServiceImpl implements TrainerService {
         final var value = validator.requireText(username, "username");
         final var password = validator.requireText(newPassword, "newPassword");
         final var trainer = trainerDao.findByUsername(value).orElseThrow(() -> notFound(value));
-        trainer.getUser().setPassword(password);
+        trainer.getUser().setPassword(passwordHasher.hash(password));
         trainerDao.update(trainer);
     }
 
@@ -153,7 +158,8 @@ public class TrainerServiceImpl implements TrainerService {
         if (specialization == null) {
             throw new InvalidInputException("specialization must not be null");
         }
-        validator.requireText(specialization.getTrainingTypeName(), "specialization");
-        return specialization;
+        final var name = validator.requireText(specialization.getTrainingTypeName(), "specialization");
+        return trainingTypeDao.findByName(name)
+                .orElseThrow(() -> new EntityNotFoundException("TrainingType", "name", name));
     }
 }

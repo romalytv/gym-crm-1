@@ -3,6 +3,7 @@ package com.gym.crm.service;
 import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.dao.TrainingDao;
+import com.gym.crm.dao.TrainingTypeDao;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.exception.InvalidInputException;
 import com.gym.crm.model.Trainee;
@@ -27,12 +28,14 @@ class TrainingServiceTest {
     private final TrainingDao trainingDao = org.mockito.Mockito.mock(TrainingDao.class);
     private final TraineeDao traineeDao = org.mockito.Mockito.mock(TraineeDao.class);
     private final TrainerDao trainerDao = org.mockito.Mockito.mock(TrainerDao.class);
+    private final TrainingTypeDao trainingTypeDao = org.mockito.Mockito.mock(TrainingTypeDao.class);
     private TrainingServiceImpl service;
     private final TrainingType yoga = new TrainingType("Yoga");
 
     @BeforeEach
     void setUp() {
-        service = new TrainingServiceImpl(trainingDao, traineeDao, trainerDao, new InputValidator());
+        service = new TrainingServiceImpl(trainingDao, traineeDao, trainerDao, trainingTypeDao, new InputValidator());
+        when(trainingTypeDao.findByName("Yoga")).thenReturn(Optional.of(yoga));
     }
 
     @Test
@@ -71,6 +74,16 @@ class TrainingServiceTest {
         assertThrows(InvalidInputException.class, () -> service.create(1L, 2L, "X", null, LocalDate.now(), 10));
         assertThrows(InvalidInputException.class, () -> service.create(1L, 2L, "X", new TrainingType(" "), LocalDate.now(), 10));
         assertThrows(InvalidInputException.class, () -> service.create(1L, 2L, "X", yoga, null, 10));
+    }
+
+    @Test
+    void createRejectsUnknownTrainingType() {
+        when(trainingTypeDao.findByName("Unknown")).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class,
+                () -> service.create(
+                        1L, 2L, "Morning", new TrainingType("Unknown"), LocalDate.now(), 10));
+        verify(trainingDao, never()).save(any());
     }
 
     @Test

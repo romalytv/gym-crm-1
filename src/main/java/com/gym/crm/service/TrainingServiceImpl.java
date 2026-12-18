@@ -3,6 +3,7 @@ package com.gym.crm.service;
 import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.dao.TrainingDao;
+import com.gym.crm.dao.TrainingTypeDao;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.exception.InvalidInputException;
 import com.gym.crm.model.Trainee;
@@ -26,6 +27,7 @@ public class TrainingServiceImpl implements TrainingService {
     private final TrainingDao trainingDao;
     private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
+    private final TrainingTypeDao trainingTypeDao;
     private final InputValidator validator;
 
     @Override
@@ -102,8 +104,9 @@ public class TrainingServiceImpl implements TrainingService {
         if (trainingType == null) {
             throw new InvalidInputException("trainingType must not be null");
         }
-        validator.requireText(trainingType.getTrainingTypeName(), "trainingType");
-        return trainingType;
+        final var name = validator.requireText(trainingType.getTrainingTypeName(), "trainingType");
+        return trainingTypeDao.findByName(name)
+                .orElseThrow(() -> new EntityNotFoundException("TrainingType", "name", name));
     }
 
     private LocalDate requireDate(final LocalDate date) {

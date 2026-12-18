@@ -1,5 +1,6 @@
 package com.gym.crm;
 
+import com.gym.crm.exception.AuthenticationException;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.facade.GymCrmFacade;
 import com.gym.crm.model.TrainingType;
@@ -18,11 +19,11 @@ public class GymCrmDemo {
     public void run() {
         final var trainee = facade.createTrainee("John", "Smith", LocalDate.of(2000, 1, 1), "Kyiv");
         final var traineeUsername = trainee.getUser().getUsername();
-        final var traineePassword = trainee.getUser().getPassword();
+        final var traineePassword = trainee.getUser().getInitialPassword();
 
         final var trainer = facade.createTrainer("Anna", "Brown", new TrainingType(null, "Fitness"));
         final var trainerUsername = trainer.getUser().getUsername();
-        final var trainerPassword = trainer.getUser().getPassword();
+        final var trainerPassword = trainer.getUser().getInitialPassword();
 
         facade.updateTraineeProfile(traineeUsername, traineePassword, "John", "Smith", trainee.getDateOfBirth(), "Lviv");
         facade.updateTrainerProfile(trainerUsername, trainerPassword, "Anna", "Brown", new TrainingType(null, "Pilates"));
@@ -41,7 +42,7 @@ public class GymCrmDemo {
         facade.deleteTrainee(traineeUsername, traineePassword);
         try {
             facade.getTrainee(traineeUsername, traineePassword);
-        } catch (final EntityNotFoundException e) {
+        } catch (final AuthenticationException e) {
             log.info("Expected: {}", e.getMessage());
         }
     }

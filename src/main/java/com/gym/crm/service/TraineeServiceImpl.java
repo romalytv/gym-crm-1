@@ -27,6 +27,7 @@ public class TraineeServiceImpl implements TraineeService {
     private final TrainerDao trainerDao;
     private final CredentialsGenerator credentialsGenerator;
     private final InputValidator validator;
+    private final PasswordHasher passwordHasher;
 
     @Override
     @Transactional
@@ -42,7 +43,9 @@ public class TraineeServiceImpl implements TraineeService {
         user.setLastName(last);
         user.setActive(true);
         user.setUsername(credentialsGenerator.generateUsername(first, last));
-        user.setPassword(credentialsGenerator.generatePassword());
+        final var initialPassword = credentialsGenerator.generatePassword();
+        user.setPassword(passwordHasher.hash(initialPassword));
+        user.setInitialPassword(initialPassword);
         trainee.setUser(user);
         final var saved = traineeDao.save(trainee);
         log.info("Trainee created: {}", saved);
@@ -96,7 +99,7 @@ public class TraineeServiceImpl implements TraineeService {
         final var user = validator.requireText(username, "username");
         final var pass = validator.requireText(password, "password");
         return traineeDao.findByUsername(user)
-                .map(trainee -> pass.equals(trainee.getUser().getPassword()))
+                .map(trainee -> passwordHasher.matches(pass, trainee.getUser().getPassword()))
                 .orElse(false);
     }
 
@@ -123,7 +126,7 @@ public class TraineeServiceImpl implements TraineeService {
         final var value = validator.requireText(username, "username");
         final var password = validator.requireText(newPassword, "newPassword");
         final var trainee = traineeDao.findByUsername(value).orElseThrow(() -> notFound(value));
-        trainee.getUser().setPassword(password);
+        trainee.getUser().setPassword(passwordHasher.hash(password));
         traineeDao.update(trainee);
     }
 

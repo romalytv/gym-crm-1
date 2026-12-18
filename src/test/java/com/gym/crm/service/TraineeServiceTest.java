@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,12 +30,13 @@ class TraineeServiceTest {
     private final TraineeDao traineeDao = org.mockito.Mockito.mock(TraineeDao.class);
     private final TrainerDao trainerDao = org.mockito.Mockito.mock(TrainerDao.class);
     private final CredentialsGenerator credentials = org.mockito.Mockito.mock(CredentialsGenerator.class);
+    private final PasswordHasher passwordHasher = new PasswordHasher();
     private TraineeServiceImpl service;
 
     @BeforeEach
     void setUp() {
         reset(traineeDao, trainerDao, credentials);
-        service = new TraineeServiceImpl(traineeDao, trainerDao, credentials, new InputValidator());
+        service = new TraineeServiceImpl(traineeDao, trainerDao, credentials, new InputValidator(), passwordHasher);
     }
 
     @Test
@@ -44,7 +46,9 @@ class TraineeServiceTest {
         when(traineeDao.save(any(Trainee.class))).thenAnswer(i -> i.getArgument(0));
         final var t = service.create("John", "Smith", LocalDate.of(1990, 1, 1), "Kyiv");
         assertEquals("John.Smith", t.getUser().getUsername());
-        assertEquals("1234567890", t.getUser().getPassword());
+        assertEquals("1234567890", t.getUser().getInitialPassword());
+        assertNotEquals("1234567890", t.getUser().getPassword());
+        assertTrue(passwordHasher.matches("1234567890", t.getUser().getPassword()));
         assertTrue(t.getUser().isActive());
         assertEquals("Kyiv", t.getAddress());
         verify(traineeDao).save(t);
@@ -131,13 +135,15 @@ class TraineeServiceTest {
     void credentialsValidationChecksUsernameAndPassword() {
         final var t = new Trainee();
         final var user = new User();
-        user.setPassword("secret");
+        user.setPassword(passwordHasher.hash("secret"));
         t.setUser(user);
         when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(t));
         when(traineeDao.findByUsername("missing")).thenReturn(Optional.empty());
         assertTrue(service.isCredentialsValid("john.smith", "secret"));
         assertFalse(service.isCredentialsValid("john.smith", "bad"));
         assertFalse(service.isCredentialsValid("missing", "secret"));
+        user.setPassword("secret");
+        assertFalse(service.isCredentialsValid("john.smith", "secret"));
         assertThrows(InvalidInputException.class, () -> service.isCredentialsValid(" ", "secret"));
         assertThrows(InvalidInputException.class, () -> service.isCredentialsValid("john.smith", " "));
     }
@@ -170,7 +176,8 @@ class TraineeServiceTest {
         when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
 
         service.changePassword("john.smith", "new");
-        assertEquals("new", trainee.getUser().getPassword());
+        assertTrue(passwordHasher.matches("new", trainee.getUser().getPassword()));
+        assertFalse(passwordHasher.matches("old", trainee.getUser().getPassword()));
         verify(traineeDao).update(trainee);
 
         service.deactivate("john.smith");
