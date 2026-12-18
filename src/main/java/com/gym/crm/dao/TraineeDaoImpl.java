@@ -1,27 +1,44 @@
 package com.gym.crm.dao;
 
 import com.gym.crm.model.Trainee;
-import java.util.Map;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
+import com.gym.crm.model.Trainer;
+import java.util.List;
+import java.util.Optional;
+import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
-@Slf4j
 @Repository
-public class TraineeDaoImpl extends AbstractInMemoryDao<Trainee> implements TraineeDao {
+public class TraineeDaoImpl extends AbstractHibernateDao<Trainee> implements TraineeDao {
 
-    public TraineeDaoImpl(@Qualifier("traineeStorage") final Map<Long, Trainee> storage) {
-        super(storage);
-        log.debug("TraineeDaoImpl wired with storage 'traineeStorage' ({} records)", storage.size());
+    public TraineeDaoImpl(SessionFactory sessionFactory) {
+        super(Trainee.class, sessionFactory);
     }
 
     @Override
-    protected Long getId(final Trainee entity) {
-        return entity.getUserId();
+    public Optional<Trainee> findByUsername(String username) {
+        return currentSession()
+                .createQuery(
+                        "select t from Trainee t join fetch t.user u where u.username = :username",
+                        Trainee.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
     }
 
     @Override
-    protected void setId(final Trainee entity, final Long id) {
-        entity.setUserId(id);
+    public List<Trainer> findNotAssignedTrainers(String traineeUsername) {
+        return currentSession()
+                .createQuery(
+                        """
+                        select tr from Trainer tr
+                        join fetch tr.user
+                        where tr.id not in (
+                            select assigned.id from Trainee t
+                            join t.trainers assigned
+                            where t.user.username = :username
+                        )
+                        """,
+                        Trainer.class)
+                .setParameter("username", traineeUsername)
+                .getResultList();
     }
 }

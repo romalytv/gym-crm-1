@@ -3,7 +3,6 @@ package com.gym.crm.service;
 import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.exception.GymCrmException;
-import com.gym.crm.model.User;
 import java.security.SecureRandom;
 import java.util.Map;
 import java.util.Set;
@@ -58,8 +57,15 @@ public class CredentialsGeneratorImpl implements CredentialsGenerator {
     }
 
     private Set<String> collectExistingUsernames() {
-        return Stream.concat(traineeDao.findAll().stream(), trainerDao.findAll().stream())
-                .map(User::getUsername)
+        final var traineeUsernames = traineeDao.findAll().stream()
+                .map(trainee -> trainee.getUser())
+                .filter(user -> user != null && user.getUsername() != null)
+                .map(user -> user.getUsername());
+        final var trainerUsernames = trainerDao.findAll().stream()
+                .map(trainer -> trainer.getUser())
+                .filter(user -> user != null && user.getUsername() != null)
+                .map(user -> user.getUsername());
+        return Stream.concat(traineeUsernames, trainerUsernames)
                 .collect(Collectors.toSet());
     }
 }

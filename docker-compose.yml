@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: gym-crm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gym_crm
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - gym_crm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gym_crm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gym-crm-app
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/gym_crm
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  gym_crm_pgdata:

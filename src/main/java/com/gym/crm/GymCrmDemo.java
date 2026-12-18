@@ -1,5 +1,6 @@
 package com.gym.crm;
 
+import com.gym.crm.exception.AuthenticationException;
 import com.gym.crm.exception.EntityNotFoundException;
 import com.gym.crm.facade.GymCrmFacade;
 import com.gym.crm.model.TrainingType;
@@ -16,38 +17,32 @@ public class GymCrmDemo {
     private final GymCrmFacade facade;
 
     public void run() {
-        // data
-        log.info("Preloaded trainees: {}", facade.getAllTrainees());
-        log.info("Preloaded trainers: {}", facade.getAllTrainers());
-        log.info("Preloaded trainings: {}", facade.getAllTrainings());
+        final var trainee = facade.createTrainee("John", "Smith", LocalDate.of(2000, 1, 1), "Kyiv");
+        final var traineeUsername = trainee.getUser().getUsername();
+        final var traineePassword = trainee.getUser().getInitialPassword();
 
-        // trainee: create, get, update
-        final var createdTrainee = facade.createTrainee("John", "Smith", LocalDate.of(2000, 1, 1), "Kyiv");
-        log.info("New trainee username={} password={}", createdTrainee.getUsername(), createdTrainee.getPassword());
-        final var traineeToUpdate = facade.getTrainee(createdTrainee.getUserId());
-        traineeToUpdate.setAddress("Lviv");
-        final var trainee = facade.updateTrainee(traineeToUpdate);
-        log.info("Updated trainee: {}", facade.getTrainee(trainee.getUserId()));
+        final var trainer = facade.createTrainer("Anna", "Brown", new TrainingType(null, "Fitness"));
+        final var trainerUsername = trainer.getUser().getUsername();
+        final var trainerPassword = trainer.getUser().getInitialPassword();
 
-        // trainer: create, get, update
-        final var createdTrainer = facade.createTrainer("Anna", "Brown", new TrainingType("Fitness"));
-        log.info("New trainer username={}", createdTrainer.getUsername());
-        final var trainerToUpdate = facade.getTrainer(createdTrainer.getUserId());
-        trainerToUpdate.setSpecialization(new TrainingType("Pilates"));
-        final var trainer = facade.updateTrainer(trainerToUpdate);
-        log.info("Updated trainer: {}", facade.getTrainer(trainer.getUserId()));
+        facade.updateTraineeProfile(traineeUsername, traineePassword, "John", "Smith", trainee.getDateOfBirth(), "Lviv");
+        facade.updateTrainerProfile(trainerUsername, trainerPassword, "Anna", "Brown", new TrainingType(null, "Pilates"));
 
-        // training: create, get
-        final var training = facade.createTraining(trainee.getUserId(), trainer.getUserId(),"Evening workout", new TrainingType("Fitness"), LocalDate.now(), 45);
-        log.info("Selected training: {}", facade.getTraining(training.getId()));
-        log.info("All trainings: {}", facade.getAllTrainings());
+        final var training = facade.createTraining(
+                trainerUsername,
+                trainerPassword,
+                trainee.getId(),
+                trainer.getId(),
+                "Evening workout",
+                new TrainingType(null, "Fitness"),
+                LocalDate.now(),
+                45);
+        log.info("Created training id={}", training.getId());
 
-        // trainee: delete, then show that a missing trainee is reported with an exception
-        facade.deleteTrainee(trainee.getUserId());
-        log.info("Trainees after delete: {}", facade.getAllTrainees());
+        facade.deleteTrainee(traineeUsername, traineePassword);
         try {
-            facade.getTrainee(trainee.getUserId());
-        } catch (final EntityNotFoundException e) {
+            facade.getTrainee(traineeUsername, traineePassword);
+        } catch (final AuthenticationException e) {
             log.info("Expected: {}", e.getMessage());
         }
     }

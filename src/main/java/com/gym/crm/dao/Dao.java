@@ -7,9 +7,11 @@ public interface Dao<T> {
 
     T save(T entity);
 
+    T update(T entity);
+
     Optional<T> findById(Long id);
 
     List<T> findAll();
 
-    boolean deleteById(Long id);
+    void delete(T entity);
 }

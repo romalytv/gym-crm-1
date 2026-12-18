@@ -4,7 +4,7 @@ import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.model.Trainee;
 import com.gym.crm.model.Trainer;
-import com.gym.crm.service.CredentialsGeneratorImpl;
+import com.gym.crm.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -27,13 +27,17 @@ class CredentialsGeneratorTest {
 
     private static Trainee trainee(String username) {
         final var t = new Trainee();
-        t.setUsername(username);
+        final var u = new User();
+        u.setUsername(username);
+        t.setUser(u);
         return t;
     }
 
     private static Trainer trainer(String username) {
         final var t = new Trainer();
-        t.setUsername(username);
+        final var u = new User();
+        u.setUsername(username);
+        t.setUser(u);
         return t;
     }
 

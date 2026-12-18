@@ -12,5 +12,18 @@ public interface TrainingService {
 
     Training findById(Long id);
 
+    List<Training> findTraineeTrainings(
+            String traineeUsername,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String trainerName,
+            String trainingTypeName);
+
+    List<Training> findTrainerTrainings(
+            String trainerUsername,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String traineeName);
+
     List<Training> findAll();
 }
