@@ -1,5 +1,6 @@
 package com.gym.crm.service;
 
+import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.dao.TrainingTypeDao;
 import com.gym.crm.exception.EntityNotFoundException;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class TrainerServiceImpl implements TrainerService {
 
+    private final TraineeDao traineeDao;
     private final TrainerDao trainerDao;
     private final TrainingTypeDao trainingTypeDao;
     private final CredentialsGenerator credentialsGenerator;
@@ -30,6 +32,9 @@ public class TrainerServiceImpl implements TrainerService {
     public Trainer create(final String firstName, final String lastName, final TrainingType specialization) {
         final var first = validator.requireText(firstName, "firstName");
         final var last = validator.requireText(lastName, "lastName");
+        if (traineeDao.existsByName(first, last)) {
+            throw new InvalidInputException("A trainee with the same first and last name already exists");
+        }
         log.info("Creating trainer {} {}", first, last);
         final var trainer = new Trainer();
         trainer.setSpecialization(requireSpecialization(specialization));
@@ -101,6 +106,21 @@ public class TrainerServiceImpl implements TrainerService {
         trainer.getUser().setFirstName(validator.requireText(firstName, "firstName"));
         trainer.getUser().setLastName(validator.requireText(lastName, "lastName"));
         trainer.setSpecialization(requireSpecialization(specialization));
+        return trainerDao.update(trainer);
+    }
+
+    @Override
+    @Transactional
+    public Trainer updateProfileByUsername(
+            final String username,
+            final String firstName,
+            final String lastName,
+            final boolean isActive) {
+        final var value = validator.requireText(username, "username");
+        final var trainer = trainerDao.findByUsername(value).orElseThrow(() -> notFound(value));
+        trainer.getUser().setFirstName(validator.requireText(firstName, "firstName"));
+        trainer.getUser().setLastName(validator.requireText(lastName, "lastName"));
+        trainer.getUser().setActive(isActive);
         return trainerDao.update(trainer);
     }
 

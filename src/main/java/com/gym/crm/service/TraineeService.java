@@ -22,6 +22,9 @@ public interface TraineeService {
 
     Trainee updateProfileByUsername(String username, String firstName, String lastName, LocalDate dateOfBirth, String address);
 
+    Trainee updateProfileByUsername(
+            String username, String firstName, String lastName, LocalDate dateOfBirth, String address, boolean isActive);
+
     void changePassword(String username, String newPassword);
 
     void activate(String username);

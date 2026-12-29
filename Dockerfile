@@ -6,4 +6,4 @@ COPY . .
 
 RUN chmod +x gradlew
 
-CMD ["./gradlew", "run", "--no-daemon"]
+CMD ["./gradlew", "runRest", "--no-daemon"]

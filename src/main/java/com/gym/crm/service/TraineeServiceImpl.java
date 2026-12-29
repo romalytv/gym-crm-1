@@ -34,6 +34,9 @@ public class TraineeServiceImpl implements TraineeService {
     public Trainee create(final String firstName, final String lastName, final LocalDate dateOfBirth, final String address) {
         final var first = validator.requireText(firstName, "firstName");
         final var last = validator.requireText(lastName, "lastName");
+        if (trainerDao.existsByName(first, last)) {
+            throw new InvalidInputException("A trainer with the same first and last name already exists");
+        }
         log.info("Creating trainee {} {}", first, last);
         final var trainee = new Trainee();
         trainee.setDateOfBirth(dateOfBirth);
@@ -111,12 +114,37 @@ public class TraineeServiceImpl implements TraineeService {
             final String lastName,
             final LocalDate dateOfBirth,
             final String address) {
+        return updateProfileByUsername(username, firstName, lastName, dateOfBirth, address, null);
+    }
+
+    @Override
+    @Transactional
+    public Trainee updateProfileByUsername(
+            final String username,
+            final String firstName,
+            final String lastName,
+            final LocalDate dateOfBirth,
+            final String address,
+            final boolean isActive) {
+        return updateProfileByUsername(username, firstName, lastName, dateOfBirth, address, Boolean.valueOf(isActive));
+    }
+
+    private Trainee updateProfileByUsername(
+            final String username,
+            final String firstName,
+            final String lastName,
+            final LocalDate dateOfBirth,
+            final String address,
+            final Boolean isActive) {
         final var value = validator.requireText(username, "username");
         final var trainee = traineeDao.findByUsername(value).orElseThrow(() -> notFound(value));
         trainee.getUser().setFirstName(validator.requireText(firstName, "firstName"));
         trainee.getUser().setLastName(validator.requireText(lastName, "lastName"));
         trainee.setDateOfBirth(dateOfBirth);
         trainee.setAddress(address);
+        if (isActive != null) {
+            trainee.getUser().setActive(isActive);
+        }
         return traineeDao.update(trainee);
     }
 

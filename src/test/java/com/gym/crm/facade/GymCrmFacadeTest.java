@@ -120,14 +120,18 @@ class GymCrmFacadeTest {
         when(trainerService.isCredentialsValid("anna.brown", "secret")).thenReturn(true);
         when(traineeService.isCredentialsValid("john.smith", "secret")).thenReturn(true);
         when(trainingService.create(1L, 2L, "Morning", yoga, date, 60)).thenReturn(training);
+        when(trainingService.create("john.smith", "anna.brown", "Morning", date, 60)).thenReturn(training);
         when(trainingService.findTraineeTrainings("john.smith", null, null, null, null))
                 .thenReturn(List.of(training));
         when(trainingService.findTrainerTrainings("anna.brown", null, null, null))
                 .thenReturn(List.of(training));
+        when(trainingService.findAllTrainingTypes()).thenReturn(List.of(yoga));
 
         assertSame(training, facade.createTraining("anna.brown", "secret", 1L, 2L, "Morning", yoga, date, 60));
+        assertSame(training, facade.createTraining("anna.brown", "secret", "john.smith", "Morning", date, 60));
         assertEquals(1, facade.getTraineeTrainings("john.smith", "secret", null, null, null, null).size());
         assertEquals(1, facade.getTrainerTrainings("anna.brown", "secret", null, null, null).size());
+        assertEquals(1, facade.getTrainingTypes("john.smith", "secret").size());
 
         when(trainerService.isCredentialsValid("anna.brown", "bad")).thenReturn(false);
         when(traineeService.isCredentialsValid("john.smith", "bad")).thenReturn(false);
@@ -137,5 +141,6 @@ class GymCrmFacadeTest {
                 () -> facade.getTraineeTrainings("john.smith", "bad", null, null, null, null));
         assertThrows(AuthenticationException.class,
                 () -> facade.getTrainerTrainings("anna.brown", "bad", null, null, null));
+        assertThrows(AuthenticationException.class, () -> facade.getTrainingTypes("john.smith", "bad"));
     }
 }

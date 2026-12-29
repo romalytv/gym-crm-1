@@ -1,5 +1,6 @@
 package com.gym.crm.service;
 
+import com.gym.crm.dao.TraineeDao;
 import com.gym.crm.dao.TrainerDao;
 import com.gym.crm.dao.TrainingTypeDao;
 import com.gym.crm.exception.EntityNotFoundException;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 class TrainerServiceTest {
 
+    private final TraineeDao traineeDao = org.mockito.Mockito.mock(TraineeDao.class);
     private final TrainerDao trainerDao = org.mockito.Mockito.mock(TrainerDao.class);
     private final TrainingTypeDao trainingTypeDao = org.mockito.Mockito.mock(TrainingTypeDao.class);
     private final CredentialsGenerator credentials = org.mockito.Mockito.mock(CredentialsGenerator.class);
@@ -35,9 +37,10 @@ class TrainerServiceTest {
 
     @BeforeEach
     void setUp() {
-        reset(trainerDao, credentials);
+        reset(traineeDao, trainerDao, credentials);
         reset(trainingTypeDao);
-        service = new TrainerServiceImpl(trainerDao, trainingTypeDao, credentials, new InputValidator(), passwordHasher);
+        service = new TrainerServiceImpl(
+                traineeDao, trainerDao, trainingTypeDao, credentials, new InputValidator(), passwordHasher);
         when(trainingTypeDao.findByName(anyString()))
                 .thenAnswer(invocation -> Optional.of(new TrainingType(invocation.getArgument(0, String.class))));
     }
@@ -60,6 +63,18 @@ class TrainerServiceTest {
     void createRejectsBlankNames() {
         assertThrows(InvalidInputException.class, () -> service.create("", "Brown", null));
         verifyNoInteractions(trainerDao);
+    }
+
+    @Test
+    void createRejectsIdentityAlreadyRegisteredAsTrainee() {
+        when(traineeDao.existsByName("Anna", "Brown")).thenReturn(true);
+
+        assertThrows(
+                InvalidInputException.class,
+                () -> service.create("Anna", "Brown", new TrainingType("Yoga")));
+
+        verify(trainerDao, never()).save(any());
+        verifyNoInteractions(credentials);
     }
 
     @Test
@@ -147,6 +162,21 @@ class TrainerServiceTest {
         assertEquals("Anna", updated.getUser().getFirstName());
         assertEquals("Brown", updated.getUser().getLastName());
         assertEquals("Yoga", updated.getSpecialization().getTrainingTypeName());
+        verify(trainerDao).update(trainer);
+    }
+
+    @Test
+    void updateProfileByUsernameSetsActiveState() {
+        final var trainer = new Trainer();
+        final var user = new User();
+        user.setActive(true);
+        trainer.setUser(user);
+        when(trainerDao.findByUsername("anna.brown")).thenReturn(Optional.of(trainer));
+        when(trainerDao.update(trainer)).thenReturn(trainer);
+
+        service.updateProfileByUsername("anna.brown", "Anna", "Brown", false);
+
+        assertFalse(trainer.getUser().isActive());
         verify(trainerDao).update(trainer);
     }
 

@@ -62,6 +62,16 @@ class TraineeServiceTest {
     }
 
     @Test
+    void createRejectsIdentityAlreadyRegisteredAsTrainer() {
+        when(trainerDao.existsByName("John", "Smith")).thenReturn(true);
+
+        assertThrows(InvalidInputException.class, () -> service.create("John", "Smith", null, null));
+
+        verify(traineeDao, never()).save(any());
+        verifyNoInteractions(credentials);
+    }
+
+    @Test
     void updateSavesExistingTrainee() {
         final var existing = new Trainee();
         existing.setId(1L);
@@ -163,6 +173,21 @@ class TraineeServiceTest {
         assertEquals("John", updated.getUser().getFirstName());
         assertEquals("Smith", updated.getUser().getLastName());
         assertEquals("Kyiv", updated.getAddress());
+        verify(traineeDao).update(trainee);
+    }
+
+    @Test
+    void updateProfileByUsernameSetsActiveState() {
+        final var trainee = new Trainee();
+        final var user = new User();
+        user.setActive(true);
+        trainee.setUser(user);
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+        when(traineeDao.update(trainee)).thenReturn(trainee);
+
+        service.updateProfileByUsername("john.smith", "John", "Smith", null, null, false);
+
+        assertFalse(trainee.getUser().isActive());
         verify(traineeDao).update(trainee);
     }
 

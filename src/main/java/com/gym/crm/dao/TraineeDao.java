@@ -9,5 +9,7 @@ public interface TraineeDao extends Dao<Trainee> {
 
     Optional<Trainee> findByUsername(String username);
 
+    boolean existsByName(String firstName, String lastName);
+
     List<Trainer> findNotAssignedTrainers(String traineeUsername);
 }

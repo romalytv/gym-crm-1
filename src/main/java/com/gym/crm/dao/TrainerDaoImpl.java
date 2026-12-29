@@ -19,10 +19,35 @@ public class TrainerDaoImpl extends AbstractHibernateDao<Trainer> implements Tra
     public Optional<Trainer> findByUsername(String username) {
         return currentSession()
                 .createQuery(
-                        "select tr from Trainer tr join fetch tr.user u where u.username = :username",
+                        """
+                        select distinct tr from Trainer tr
+                        join fetch tr.user u
+                        left join fetch tr.specialization
+                        left join fetch tr.trainees trainee
+                        left join fetch trainee.user
+                        where u.username = :username
+                        """,
                         Trainer.class)
                 .setParameter("username", username)
                 .uniqueResultOptional();
+    }
+
+    @Override
+    public boolean existsByName(String firstName, String lastName) {
+        return currentSession()
+                .createQuery(
+                        """
+                        select tr.id from Trainer tr
+                        join tr.user u
+                        where lower(u.firstName) = lower(:firstName)
+                          and lower(u.lastName) = lower(:lastName)
+                        """,
+                        Long.class)
+                .setParameter("firstName", firstName)
+                .setParameter("lastName", lastName)
+                .setMaxResults(1)
+                .uniqueResultOptional()
+                .isPresent();
     }
 
     @Override
@@ -32,7 +57,12 @@ public class TrainerDaoImpl extends AbstractHibernateDao<Trainer> implements Tra
         }
         return currentSession()
                 .createQuery(
-                        "select tr from Trainer tr join fetch tr.user u where u.username in :usernames",
+                        """
+                        select tr from Trainer tr
+                        join fetch tr.user u
+                        join fetch tr.specialization
+                        where u.username in :usernames
+                        """,
                         Trainer.class)
                 .setParameter("usernames", usernames)
                 .getResultList();
