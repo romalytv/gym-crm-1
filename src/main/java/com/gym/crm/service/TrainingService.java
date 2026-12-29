@@ -10,6 +10,13 @@ public interface TrainingService {
 
     Training create(Long traineeId, Long trainerId, String trainingName, TrainingType trainingType, LocalDate trainingDate, int trainingDuration);
 
+    Training create(
+            String traineeUsername,
+            String trainerUsername,
+            String trainingName,
+            LocalDate trainingDate,
+            int trainingDuration);
+
     Training findById(Long id);
 
     List<Training> findTraineeTrainings(
@@ -26,4 +33,6 @@ public interface TrainingService {
             String traineeName);
 
     List<Training> findAll();
+
+    List<TrainingType> findAllTrainingTypes();
 }

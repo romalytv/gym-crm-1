@@ -28,6 +28,11 @@ public class TrainingTypeDaoImpl implements TrainingTypeDao {
     }
 
     @Override
+    public void save(TrainingType trainingType) {
+        sessionFactory.getCurrentSession().persist(trainingType);
+    }
+
+    @Override
     public List<TrainingType> findAll() {
         return sessionFactory.getCurrentSession()
                 .createQuery("from TrainingType", TrainingType.class)

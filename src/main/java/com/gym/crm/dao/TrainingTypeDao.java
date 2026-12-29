@@ -10,5 +10,7 @@ public interface TrainingTypeDao {
 
     Optional<TrainingType> findByName(String name);
 
+    void save(TrainingType trainingType);
+
     List<TrainingType> findAll();
 }

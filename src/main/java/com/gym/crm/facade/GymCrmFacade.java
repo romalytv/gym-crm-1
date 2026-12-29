@@ -36,6 +36,18 @@ public class GymCrmFacade {
         return traineeService.updateProfileByUsername(username, firstName, lastName, dateOfBirth, address);
     }
 
+    public Trainee updateTraineeProfile(
+            final String username,
+            final String password,
+            final String firstName,
+            final String lastName,
+            final LocalDate dateOfBirth,
+            final String address,
+            final boolean isActive) {
+        requireTraineeAuthentication(username, password);
+        return traineeService.updateProfileByUsername(username, firstName, lastName, dateOfBirth, address, isActive);
+    }
+
     public void changeTraineePassword(final String username, final String password, final String newPassword) {
         requireTraineeAuthentication(username, password);
         traineeService.changePassword(username, newPassword);
@@ -92,6 +104,16 @@ public class GymCrmFacade {
         return trainerService.updateProfileByUsername(username, firstName, lastName, specialization);
     }
 
+    public Trainer updateTrainerProfile(
+            final String username,
+            final String password,
+            final String firstName,
+            final String lastName,
+            final boolean isActive) {
+        requireTrainerAuthentication(username, password);
+        return trainerService.updateProfileByUsername(username, firstName, lastName, isActive);
+    }
+
     public void changeTrainerPassword(final String username, final String password, final String newPassword) {
         requireTrainerAuthentication(username, password);
         trainerService.changePassword(username, newPassword);
@@ -129,6 +151,17 @@ public class GymCrmFacade {
         return trainingService.create(traineeId, trainerId, name, type, date, duration);
     }
 
+    public Training createTraining(
+            final String trainerUsername,
+            final String password,
+            final String traineeUsername,
+            final String name,
+            final LocalDate date,
+            final int duration) {
+        requireTrainerAuthentication(trainerUsername, password);
+        return trainingService.create(traineeUsername, trainerUsername, name, date, duration);
+    }
+
     public List<Training> getTraineeTrainings(
             final String traineeUsername,
             final String password,
@@ -148,6 +181,14 @@ public class GymCrmFacade {
             final String traineeName) {
         requireTrainerAuthentication(trainerUsername, password);
         return trainingService.findTrainerTrainings(trainerUsername, fromDate, toDate, traineeName);
+    }
+
+    public List<TrainingType> getTrainingTypes(final String username, final String password) {
+        if (!traineeService.isCredentialsValid(username, password)
+                && !trainerService.isCredentialsValid(username, password)) {
+            throw new AuthenticationException("Invalid username or password");
+        }
+        return trainingService.findAllTrainingTypes();
     }
 
     private void requireTraineeAuthentication(final String username, final String password) {

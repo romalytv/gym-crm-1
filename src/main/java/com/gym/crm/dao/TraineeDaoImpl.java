@@ -18,10 +18,35 @@ public class TraineeDaoImpl extends AbstractHibernateDao<Trainee> implements Tra
     public Optional<Trainee> findByUsername(String username) {
         return currentSession()
                 .createQuery(
-                        "select t from Trainee t join fetch t.user u where u.username = :username",
+                        """
+                        select distinct t from Trainee t
+                        join fetch t.user u
+                        left join fetch t.trainers tr
+                        left join fetch tr.user
+                        left join fetch tr.specialization
+                        where u.username = :username
+                        """,
                         Trainee.class)
                 .setParameter("username", username)
                 .uniqueResultOptional();
+    }
+
+    @Override
+    public boolean existsByName(String firstName, String lastName) {
+        return currentSession()
+                .createQuery(
+                        """
+                        select t.id from Trainee t
+                        join t.user u
+                        where lower(u.firstName) = lower(:firstName)
+                          and lower(u.lastName) = lower(:lastName)
+                        """,
+                        Long.class)
+                .setParameter("firstName", firstName)
+                .setParameter("lastName", lastName)
+                .setMaxResults(1)
+                .uniqueResultOptional()
+                .isPresent();
     }
 
     @Override
@@ -31,11 +56,13 @@ public class TraineeDaoImpl extends AbstractHibernateDao<Trainee> implements Tra
                         """
                         select tr from Trainer tr
                         join fetch tr.user
-                        where tr.id not in (
+                        join fetch tr.specialization
+                        where tr.user.active = true
+                          and tr.id not in (
                             select assigned.id from Trainee t
                             join t.trainers assigned
                             where t.user.username = :username
-                        )
+                          )
                         """,
                         Trainer.class)
                 .setParameter("username", traineeUsername)

@@ -18,6 +18,8 @@ public interface TrainerService {
 
     Trainer updateProfileByUsername(String username, String firstName, String lastName, TrainingType specialization);
 
+    Trainer updateProfileByUsername(String username, String firstName, String lastName, boolean isActive);
+
     void changePassword(String username, String newPassword);
 
     void activate(String username);

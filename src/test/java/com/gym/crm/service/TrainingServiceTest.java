@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -65,6 +66,28 @@ class TrainingServiceTest {
         when(trainerDao.findById(4L)).thenReturn(Optional.empty());
         assertThrows(EntityNotFoundException.class, () -> service.create(3L, 4L, "X", yoga, LocalDate.now(), 10));
         verify(trainingDao, never()).save(any());
+    }
+
+    @Test
+    void createByUsernamesUsesTrainerSpecialization() {
+        final var trainee = new Trainee();
+        trainee.setId(1L);
+        final var trainer = new Trainer();
+        trainer.setId(2L);
+        trainer.setSpecialization(yoga);
+        when(traineeDao.findByUsername("john.smith")).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername("anna.brown")).thenReturn(Optional.of(trainer));
+        when(traineeDao.findById(1L)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findById(2L)).thenReturn(Optional.of(trainer));
+        when(trainingDao.save(any(Training.class))).thenAnswer(i -> i.getArgument(0));
+
+        final var training = service.create(
+                "john.smith", "anna.brown", "Morning", LocalDate.of(2025, 1, 1), 60);
+
+        assertSame(trainee, training.getTrainee());
+        assertSame(trainer, training.getTrainer());
+        assertEquals(yoga, training.getTrainingType());
+        assertEquals(60, training.getTrainingDuration());
     }
 
     @Test
@@ -116,8 +139,26 @@ class TrainingServiceTest {
     }
 
     @Test
+    void trainingHistoryRejectsReversedDateRanges() {
+        assertThrows(InvalidInputException.class,
+                () -> service.findTraineeTrainings(
+                        "john.smith", LocalDate.of(2025, 2, 1), LocalDate.of(2025, 1, 1), null, null));
+        assertThrows(InvalidInputException.class,
+                () -> service.findTrainerTrainings(
+                        "anna.brown", LocalDate.of(2025, 2, 1), LocalDate.of(2025, 1, 1), null));
+        verify(trainingDao, never()).findTraineeTrainings(anyString(), any(), any(), any(), any());
+        verify(trainingDao, never()).findTrainerTrainings(anyString(), any(), any(), any());
+    }
+
+    @Test
     void findAllDelegatesToDao() {
         service.findAll();
         verify(trainingDao).findAll();
+    }
+
+    @Test
+    void findAllTrainingTypesDelegatesToDao() {
+        service.findAllTrainingTypes();
+        verify(trainingTypeDao).findAll();
     }
 }

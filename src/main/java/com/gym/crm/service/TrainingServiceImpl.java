@@ -63,6 +63,29 @@ public class TrainingServiceImpl implements TrainingService {
     }
 
     @Override
+    @Transactional
+    public Training create(
+            final String traineeUsername,
+            final String trainerUsername,
+            final String trainingName,
+            final LocalDate trainingDate,
+            final int trainingDuration) {
+        final var traineeName = validator.requireText(traineeUsername, "traineeUsername");
+        final var trainerName = validator.requireText(trainerUsername, "trainerUsername");
+        final var trainee = traineeDao.findByUsername(traineeName)
+                .orElseThrow(() -> new EntityNotFoundException("Trainee", "username", traineeName));
+        final var trainer = trainerDao.findByUsername(trainerName)
+                .orElseThrow(() -> new EntityNotFoundException("Trainer", "username", trainerName));
+        return create(
+                trainee.getId(),
+                trainer.getId(),
+                trainingName,
+                trainer.getSpecialization(),
+                trainingDate,
+                trainingDuration);
+    }
+
+    @Override
     public Training findById(final Long id) {
         log.debug("Selecting training id={}", id);
         return trainingDao.findById(id).orElseThrow(() -> notFound(id));
@@ -76,6 +99,7 @@ public class TrainingServiceImpl implements TrainingService {
             final String trainerName,
             final String trainingTypeName) {
         final var username = validator.requireText(traineeUsername, "traineeUsername");
+        validateDateRange(fromDate, toDate);
         return trainingDao.findTraineeTrainings(username, fromDate, toDate, trainerName, trainingTypeName);
     }
 
@@ -86,6 +110,7 @@ public class TrainingServiceImpl implements TrainingService {
             final LocalDate toDate,
             final String traineeName) {
         final var username = validator.requireText(trainerUsername, "trainerUsername");
+        validateDateRange(fromDate, toDate);
         return trainingDao.findTrainerTrainings(username, fromDate, toDate, traineeName);
     }
 
@@ -93,6 +118,17 @@ public class TrainingServiceImpl implements TrainingService {
     public List<Training> findAll() {
         log.debug("Selecting all trainings");
         return trainingDao.findAll();
+    }
+
+    @Override
+    public List<TrainingType> findAllTrainingTypes() {
+        return trainingTypeDao.findAll();
+    }
+
+    private void validateDateRange(final LocalDate fromDate, final LocalDate toDate) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new InvalidInputException("periodFrom must not be after periodTo");
+        }
     }
 
     private EntityNotFoundException notFound(final Long id) {
